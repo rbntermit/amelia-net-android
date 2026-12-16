@@ -122,6 +122,15 @@ class AmeliaUpdateWorker(context: Context, params: WorkerParameters) : Coroutine
         /** Same slot as "готово — установить": one update notification at a time. */
         internal const val UPDATE_NOTIFICATION_ID = NOTIFICATION_ID
 
+        /** A tap uses the normal permission, signature and version checks, without a retry loop. */
+        internal fun offerInstallRetry(context: Context, code: Int) {
+            val update = AmeliaUpdater.cached()?.takeIf { it.versionCode == code } ?: return
+            val ready = runCatching { AmeliaUpdater.readyApk(context, update) != null }
+                .onFailure { LogUtil.w(AppConfig.TAG, "Amelia: cannot verify retry APK for $code", it) }
+                .getOrDefault(false)
+            notify(context, update, ready)
+        }
+
         private fun notify(context: Context, v: AmeliaUpdater.AppVersion, ready: Boolean) {
             val nm = NotificationManagerCompat.from(context)
             if (!nm.areNotificationsEnabled()) return

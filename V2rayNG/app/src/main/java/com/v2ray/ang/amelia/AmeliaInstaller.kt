@@ -15,9 +15,15 @@ import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.util.JsonUtil
 import com.v2ray.ang.util.LogUtil
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
 import java.io.File
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -30,9 +36,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  * STATUS_PENDING_USER_ACTION and the usual confirmation screen.
  * The one-time "allow installing from this source" setting is still required.
  *
- * 1.5.3: only the session this process leads counts as an install in progress. Sessions it
- * does not lead (the process died, the confirmation intent is lost) are abandoned; an install
- * without a final status for [STUCK_MS] is abandoned and reported as "update_stuck".
+ * Before commit, persist the session identity. PackageInstaller can deliver a result to a
+ * new process, even after the session has disappeared from mySessions.
  */
 object AmeliaInstaller {
 
@@ -51,6 +56,7 @@ object AmeliaInstaller {
     private const val PREF_FROM_CODE = "amelia_install_from_code"
     /** 1.5.1 marker, no longer used for decisions; cleared so it never lingers. */
     private const val PREF_STARTED_AT = "amelia_install_started_at"
+    private const val PREF_SESSION = "amelia_install_session_v1"
     /** 1.5.3: sessions this app abandoned; their late statuses are ignored. */
     private const val PREF_ABANDONED = "amelia_install_abandoned"
     /** 1.5.5: when the person last cancelled the system install window / when update_cancel went out. */
@@ -74,8 +80,20 @@ object AmeliaInstaller {
     /** One of this app's PackageInstaller sessions, as far as the decisions need it. */
     data class SessionView(val id: Int, val forUs: Boolean, val active: Boolean, val committed: Boolean)
 
-    /** The session this process leads: committed by it, its status receiver alive in it. */
-    data class Owned(val id: Int, val startedAt: Long, val awaitingConfirm: Boolean)
+    /** One MMKV value. Never persist the system confirmation Intent. */
+    data class Owned(val id: Int, val startedAt: Long, val awaitingConfirm: Boolean) {
+        fun encode(): String = "$id:$startedAt:$awaitingConfirm"
+
+        companion object {
+            fun decode(value: String?): Owned? {
+                val fields = value?.split(':') ?: return null
+                if (fields.size != 3) return null
+                val id = fields[0].toIntOrNull()?.takeIf { it >= 0 } ?: return null
+                val started = fields[1].toLongOrNull()?.takeIf { it > 0 } ?: return null
+                return Owned(id, started, fields[2].toBooleanStrictOrNull() ?: return null)
+            }
+        }
+    }
 
     enum class Phase {
         /** No install: the button says "Установить". */
@@ -88,21 +106,24 @@ object AmeliaInstaller {
         STUCK,
     }
 
-    fun phase(owned: Owned?, sessions: List<SessionView>, now: Long): Phase = when {
+    fun phase(owned: Owned?, sessions: List<SessionView>, now: Long, hasConfirmScreen: Boolean = true): Phase = when {
         owned == null -> Phase.IDLE
         // finished or dropped by the system: nothing runs any more
-        sessions.none { it.id == owned.id } -> Phase.IDLE
+        sessions.none { it.forUs && it.id == owned.id } -> Phase.IDLE
+        // A lost prompt must not let a retry replace an install already approved in another task.
+        owned.awaitingConfirm && hasConfirmScreen -> Phase.AWAITING_CONFIRM
+        sessions.any { it.id == owned.id && it.active } -> Phase.INSTALLING
         owned.awaitingConfirm -> Phase.AWAITING_CONFIRM
         now - owned.startedAt >= STUCK_MS -> Phase.STUCK
         else -> Phase.INSTALLING
     }
 
-    /**
-     * Our sessions this process does not lead: left by a dead process or with the confirmation
-     * intent lost. Nobody can finish them, so they are abandoned and a new install is allowed.
-     */
+    /** Only incomplete, idle writes can be swept. Android may still be verifying a commit. */
     fun orphans(sessions: List<SessionView>, ownedId: Int?): List<Int> =
-        sessions.filter { it.forUs && it.id != ownedId }.map { it.id }
+        sessions.filter { it.forUs && it.id != ownedId && !it.active && !it.committed }.map { it.id }
+
+    fun acceptsStatus(current: Owned?, id: Int, abandoned: Set<Int>): Boolean =
+        id >= 0 && current?.id == id && id !in abandoned
 
     enum class StartDecision { NEW_SESSION, ALREADY_RUNNING, REOPEN_CONFIRM }
 
@@ -139,6 +160,8 @@ object AmeliaInstaller {
          * a journal line and "play_protect" in /app/report, never /app/crash.
          */
         PLAY_PROTECT,
+        /** The old session cannot be reused. A user retry must validate the current APK again. */
+        DESTROYED,
         /** Anything else (storage, broken file …): the system installer, no help screen. */
         OTHER,
     }
@@ -164,6 +187,8 @@ object AmeliaInstaller {
             // 1.5.5: "Отмена" in "Обновить приложение?" and "Установка неизвестных приложений"
             // denied both come as ABORTED "User rejected permissions"; the permission tells them apart
             status == PackageInstaller.STATUS_FAILURE_ABORTED -> if (canInstallApps) Failure.CANCELLED else Failure.REFUSED
+            status == PackageInstaller.STATUS_FAILURE &&
+                m.contains("INSTALL_FAILED_INTERNAL_ERROR: Session destroyed", ignoreCase = true) -> Failure.DESTROYED
             else -> Failure.OTHER
         }
     }
@@ -199,6 +224,7 @@ object AmeliaInstaller {
         Failure.CANCELLED -> Reaction(helpScreen = false, report = "update_cancel", systemInstaller = false)
         // 1.7.1: no crash report; the system installer would only ask Play Protect again
         Failure.PLAY_PROTECT -> Reaction(helpScreen = false, report = null, systemInstaller = false, playProtectScreen = true)
+        Failure.DESTROYED -> Reaction(helpScreen = false, report = "update", systemInstaller = false)
         Failure.OTHER -> Reaction(helpScreen = false, report = "update", systemInstaller = true)
     }
 
@@ -284,8 +310,18 @@ object AmeliaInstaller {
     @Volatile
     var uiVisible = false
 
-    @Volatile
-    private var owned: Owned? = null
+    // The manifest receiver and the activity share this process. Serialize broadcasts in
+    // arrival order, including when Android starts a new process to deliver a result.
+    private val statusScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1) + CoroutineName("AmeliaInstallStatus"))
+
+    private val owned: Owned?
+        get() = Owned.decode(MmkvManager.decodeSettingsString(PREF_SESSION))
+
+    private fun saveOwned(session: Owned) {
+        if (!MmkvManager.encodeSettings(PREF_SESSION, session.encode())) {
+            throw IOException("Cannot save install session ${session.id}")
+        }
+    }
     /** The confirmation screen of [owned] (STATUS_PENDING_USER_ACTION). */
     @Volatile
     private var confirmIntent: Intent? = null
@@ -298,7 +334,8 @@ object AmeliaInstaller {
                 id = it.sessionId,
                 forUs = it.appPackageName == null || it.appPackageName == pkg,
                 active = it.isActive,
-                committed = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && it.isCommitted,
+                // Before API 29 the commit flag is unavailable. Never sweep an unknown commit.
+                committed = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || it.isCommitted,
             )
         }
 
@@ -314,39 +351,42 @@ object AmeliaInstaller {
     }
 
     private fun clearOwned(context: Context) {
-        owned = null
+        MmkvManager.removeSettings(listOf(PREF_SESSION, PREF_STARTED_AT))
         confirmIntent = null
         statuses.clear()
-        MmkvManager.encodeSettings(PREF_STARTED_AT, "")
         NotificationManagerCompat.from(context).cancel(AmeliaUpdateWorker.UPDATE_NOTIFICATION_ID)
     }
 
     /**
-     * App start, screen open and every few seconds while installing: abandons sessions this
-     * process does not lead, gives up a stuck install (report "update_stuck"), and says what
-     * the update button shows. Blocking (binder calls), any thread of the app process.
+     * Reconcile the persisted session with Android on start and while the screen polls.
+     * Blocking (binder calls), IO dispatcher only.
      */
+    @Synchronized
     fun check(context: Context, now: Long = System.currentTimeMillis()): Phase =
         if (starting.get()) Phase.INSTALLING else checkNow(context, now)
 
-    @Synchronized
     private fun checkNow(context: Context, now: Long = System.currentTimeMillis()): Phase {
         val installer = context.packageManager.packageInstaller
-        val list = runCatching { sessions(installer, context.packageName) }.getOrElse { return Phase.IDLE }
         val own = owned
+        val list = runCatching { sessions(installer, context.packageName) }.getOrElse {
+            LogUtil.w(AppConfig.TAG, "Amelia: cannot list install sessions", it)
+            return if (own == null) Phase.IDLE else Phase.INSTALLING
+        }
         orphans(list, own?.id).forEach {
             LogUtil.i(AppConfig.TAG, "Amelia: abandoning install session $it nobody leads")
             abandon(installer, it)
         }
-        val s = settle(phase(own, list, now))
+        val s = settle(phase(own, list, now, hasConfirmScreen = confirmIntent != null))
         if (s.abandonOwned) {
             val report = stuckReport(statuses.toList(), list, Build.VERSION.RELEASE.orEmpty(), Build.VERSION.SDK_INT, Build.MANUFACTURER.orEmpty())
             LogUtil.w(AppConfig.TAG, "Amelia: update $report")
             own?.let { abandon(installer, it.id) }
             MmkvManager.encodeSettings(PREF_RESTART_VPN, false)
             if (s.reportStuck) AmeliaCrash.nonFatal("update_stuck", null, report)
+            clearOwned(context)
         }
-        if (s.phase == Phase.IDLE && own != null) clearOwned(context)
+        // Android can remove the session before delivering its terminal broadcast. Release the
+        // button immediately but keep the ID until that broadcast or the next explicit install.
         return s.phase
     }
 
@@ -357,6 +397,7 @@ object AmeliaInstaller {
      * App start: if the version rose since the last install began, that install worked —
      * no "не установлено" state, no update notification, installer state cleared.
      */
+    @Synchronized
     fun resetIfUpdated(context: Context, currentCode: Int) {
         val from = MmkvManager.decodeSettingsString(PREF_FROM_CODE)?.toIntOrNull() ?: 0
         if (!updatedSince(currentCode, from)) return
@@ -385,12 +426,22 @@ object AmeliaInstaller {
     fun install(context: Context, apk: File, vpnRunning: Boolean, versionCode: Int = 0): Start {
         if (!starting.compareAndSet(false, true)) return Start.AlreadyRunning
         try {
-            val confirm = confirmIntent
-            return when (decideStart(checkNow(context), confirm != null)) {
-                StartDecision.ALREADY_RUNNING -> Start.AlreadyRunning
-                StartDecision.REOPEN_CONFIRM -> Start.NeedsConfirm(confirm!!)
-                StartDecision.NEW_SESSION -> startSession(context, apk, vpnRunning, versionCode)
+            synchronized(this) {
+                val phase = checkNow(context)
+                val confirm = confirmIntent
+                when (decideStart(phase, confirm != null)) {
+                    StartDecision.ALREADY_RUNNING -> return Start.AlreadyRunning
+                    StartDecision.REOPEN_CONFIRM -> return Start.NeedsConfirm(requireNotNull(confirm))
+                    StartDecision.NEW_SESSION -> {
+                        // Only an explicit retry can replace a lost confirmation after process death.
+                        if (phase == Phase.AWAITING_CONFIRM) {
+                            owned?.let { abandon(context.packageManager.packageInstaller, it.id) }
+                        }
+                        clearOwned(context)
+                    }
+                }
             }
+            return startSession(context, apk, vpnRunning, versionCode)
         } finally {
             starting.set(false)
         }
@@ -398,12 +449,6 @@ object AmeliaInstaller {
 
     private fun startSession(context: Context, apk: File, vpnRunning: Boolean, versionCode: Int): Start {
         val installer = context.packageManager.packageInstaller
-        // an AWAITING_CONFIRM session without its screen: start over
-        owned?.let { abandon(installer, it.id) }
-        clearOwned(context)
-        MmkvManager.encodeSettings(PREF_APK, apk.absolutePath)
-        MmkvManager.encodeSettings(PREF_CODE, versionCode.toString())
-        MmkvManager.encodeSettings(PREF_FROM_CODE, BuildConfig.VERSION_CODE.toString())
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setAppPackageName(context.packageName)
             setSize(apk.length())
@@ -412,30 +457,36 @@ object AmeliaInstaller {
             }
         }
         val sessionId = installer.createSession(params)
-        // led by this process from now on: the orphan sweep must not touch it
-        owned = Owned(sessionId, System.currentTimeMillis(), awaitingConfirm = false)
         try {
             installer.openSession(sessionId).use { session ->
                 session.openWrite("base.apk", 0, apk.length()).use { out ->
                     apk.inputStream().use { it.copyTo(out) }
                     session.fsync(out)
                 }
-                // The update kills this process and stops the VPN: bring it back afterwards
-                MmkvManager.encodeSettings(PREF_RESTART_VPN, vpnRunning)
                 val status = PendingIntent.getBroadcast(
                     context,
                     sessionId,
-                    Intent(context, StatusReceiver::class.java).setAction(ACTION_STATUS),
+                    Intent(context, StatusReceiver::class.java).setAction(ACTION_STATUS)
+                        .putExtra(PackageInstaller.EXTRA_SESSION_ID, sessionId),
                     // MUTABLE: the system adds the status extras to this intent
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
                 )
-                owned = Owned(sessionId, System.currentTimeMillis(), awaitingConfirm = false)
-                session.commit(status.intentSender)
+                synchronized(this) {
+                    if (!MmkvManager.encodeSettings(PREF_APK, apk.absolutePath) ||
+                        !MmkvManager.encodeSettings(PREF_CODE, versionCode.toString()) ||
+                        !MmkvManager.encodeSettings(PREF_FROM_CODE, BuildConfig.VERSION_CODE.toString()) ||
+                        !MmkvManager.encodeSettings(PREF_RESTART_VPN, vpnRunning)
+                    ) throw IOException("Cannot save install metadata for session $sessionId")
+                    saveOwned(Owned(sessionId, System.currentTimeMillis(), awaitingConfirm = false))
+                    session.commit(status.intentSender)
+                }
             }
         } catch (e: Exception) {
-            abandon(installer, sessionId)
-            clearOwned(context)
-            MmkvManager.encodeSettings(PREF_RESTART_VPN, false)
+            synchronized(this) {
+                abandon(installer, sessionId)
+                clearOwned(context)
+                MmkvManager.removeSettings(listOf(PREF_APK, PREF_CODE, PREF_FROM_CODE, PREF_RESTART_VPN))
+            }
             throw e
         }
         return Start.Started
@@ -446,10 +497,10 @@ object AmeliaInstaller {
      * the screen; in the background (Android 10+ blocks opening screens from there, silently)
      * a notification opens it. Either way "Установить" opens it again later.
      */
-    private fun onConfirmNeeded(context: Context, sessionId: Int, confirm: Intent) {
+    private fun onConfirmNeeded(context: Context, session: Owned, confirm: Intent) {
         confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // a status for a session this process did not start (it died meanwhile): lead it now
-        owned = Owned(sessionId, owned?.takeIf { it.id == sessionId }?.startedAt ?: System.currentTimeMillis(), awaitingConfirm = true)
+        runCatching { saveOwned(session.copy(awaitingConfirm = true)) }
+            .onFailure { LogUtil.w(AppConfig.TAG, "Amelia: cannot persist confirmation for ${session.id}", it) }
         confirmIntent = confirm
         when (confirmRoute(uiVisible)) {
             ConfirmRoute.ACTIVITY -> runCatching { context.startActivity(confirm) }
@@ -486,12 +537,26 @@ object AmeliaInstaller {
     /** Session status: asks for confirmation when the system wants it, falls back on failure. */
     class StatusReceiver : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action != ACTION_STATUS) return
+            val pending = goAsync()
+            statusScope.launch {
+                try {
+                    synchronized(AmeliaInstaller) { handleStatus(context.applicationContext, intent) }
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Amelia: cannot handle install status", e)
+                } finally {
+                    pending.finish()
+                }
+            }
+        }
+
+        internal fun handleStatus(context: Context, intent: Intent) {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
             val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
             val text = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()
-            if (sessionId in abandoned()) {
-                // we abandoned it ourselves (stuck or nobody led it): its late status means nothing
-                LogUtil.i(AppConfig.TAG, "Amelia: status $status of abandoned session $sessionId ignored")
+            val session = owned
+            if (session == null || !acceptsStatus(session, sessionId, abandoned())) {
+                LogUtil.i(AppConfig.TAG, "Amelia: ignored stale install status $status for session $sessionId")
                 return
             }
             statuses += "$status${if (text.isNotEmpty()) " $text" else ""}".take(160)
@@ -499,7 +564,7 @@ object AmeliaInstaller {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     val confirm = intent.serializableIntent()
                     if (confirm != null) {
-                        AmeliaInstaller.onConfirmNeeded(context, sessionId, confirm)
+                        AmeliaInstaller.onConfirmNeeded(context, session, confirm)
                     } else {
                         LogUtil.w(AppConfig.TAG, "Amelia: confirmation wanted but no screen given (session $sessionId)")
                     }
@@ -511,9 +576,13 @@ object AmeliaInstaller {
                 }
 
                 else -> {
-                    val message = "install failed, status=$status $text"
-                    if (owned?.id == sessionId) clearOwned(context)
                     val failure = classify(status, text, AmeliaUpdater.canInstall(context))
+                    val message = if (failure == Failure.DESTROYED) {
+                        val target = MmkvManager.decodeSettingsString(PREF_CODE)?.toIntOrNull() ?: 0
+                        "install failed, status=$status INSTALL_FAILED_INTERNAL_ERROR: Session destroyed " +
+                            "target=$target awaitingConfirm=${session.awaitingConfirm}"
+                    } else "install failed, status=$status $text"
+                    clearOwned(context)
                     if (failure == Failure.DUPLICATE) {
                         // 1.5.1: another install of the package is pending; no screen, no report
                         LogUtil.i(AppConfig.TAG, "Amelia: duplicate install session ignored ($message)")
@@ -580,6 +649,10 @@ object AmeliaInstaller {
             }
             // the screen asks again now, not only when the next 3-second check notices
             _failures.value = System.currentTimeMillis()
+            if (failure == Failure.DESTROYED) {
+                AmeliaUpdateWorker.offerInstallRetry(context, code)
+                return
+            }
             if (!r.systemInstaller) return
             val apk = MmkvManager.decodeSettingsString(PREF_APK)?.let { File(it) }?.takeIf { it.isFile } ?: return
             runCatching { context.startActivity(AmeliaUpdater.installIntent(context, apk)) }

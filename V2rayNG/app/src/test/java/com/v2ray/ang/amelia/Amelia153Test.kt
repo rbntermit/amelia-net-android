@@ -36,15 +36,16 @@ class Amelia153Test {
     }
 
     @Test
-    fun processDeathWithAWaitingSessionFreesTheButton() {
-        // 1.5.1/1.5.2 counted this committed session as "installing" for ever
-        val leftOver = listOf(committed, SessionView(id = 8, forUs = true, active = true, committed = false))
-        // the new process leads nothing: both are abandoned, the button says "Установить"
-        assertEquals(listOf(7, 8), AmeliaInstaller.orphans(leftOver, ownedId = null))
+    fun processDeathOnlySweepsIncompleteIdleWrites() {
+        val leftOver = listOf(
+            committed, SessionView(id = 8, forUs = true, active = true, committed = false),
+            SessionView(id = 10, forUs = true, active = false, committed = false),
+        )
+        assertEquals(listOf(10), AmeliaInstaller.orphans(leftOver, ownedId = null))
         assertEquals(Phase.IDLE, AmeliaInstaller.phase(null, leftOver, now))
         assertEquals(StartDecision.NEW_SESSION, AmeliaInstaller.decideStart(Phase.IDLE, hasConfirmScreen = false))
         // the session this process leads is kept; other apps' sessions are not ours to touch
-        assertEquals(listOf(8), AmeliaInstaller.orphans(leftOver, ownedId = 7))
+        assertEquals(emptyList<Int>(), AmeliaInstaller.orphans(leftOver, ownedId = 10))
         assertEquals(emptyList<Int>(), AmeliaInstaller.orphans(listOf(SessionView(9, forUs = false, active = true, committed = true)), null))
     }
 
