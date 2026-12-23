@@ -14,7 +14,7 @@ object CustomFmt : FmtBase() {
      */
     internal fun normalizeOutbounds(root: JsonObject): JsonObject {
         val source = root.get("outbounds")?.takeIf { it.isJsonArray }?.asJsonArray ?: return root
-        val tags = source.mapNotNull { it.asJsonObject.get("tag")?.asString }.toMutableSet()
+        val tags = source.mapNotNull { it.asJsonObject.get("tag")?.takeUnless { tag -> tag.isJsonNull }?.asString }.toMutableSet()
         val output = JsonArray()
         source.forEachIndexed { index, element ->
             val outbound = element.asJsonObject
@@ -45,7 +45,7 @@ object CustomFmt : FmtBase() {
                     }
                 }
             }
-            val tag = outbound.get("tag")?.asString.orEmpty()
+            val tag = outbound.get("tag")?.takeUnless { it.isJsonNull }?.asString.orEmpty()
             var prefix = tag.ifEmpty { "amelia-$index" }
             if (entries.size > 1 && tag.isEmpty()) {
                 while (tags.any { it.startsWith(prefix) }) prefix += "-"
@@ -55,7 +55,11 @@ object CustomFmt : FmtBase() {
                 balanceGroup(root, prefix, tag, index == 0)
             }
             entries.forEachIndexed { position, flat ->
-                val node = outbound.deepCopy()
+                // Do not clone the full legacy user list for every endpoint.
+                val node = JsonObject()
+                outbound.entrySet().forEach { (name, value) ->
+                    if (name != "settings") node.add(name, value)
+                }
                 node.add("settings", flat)
                 if (position != 0 || (tag.isEmpty() && entries.size > 1)) {
                     var candidate = "$prefix-amelia-$position"

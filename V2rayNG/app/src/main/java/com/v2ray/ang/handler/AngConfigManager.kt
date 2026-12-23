@@ -160,14 +160,7 @@ object AngConfigManager {
      */
     fun importBatchConfig(server: String?, subid: String, append: Boolean): Pair<Int, Int> {
         return try {
-            var count = parseBatchConfig(Utils.decode(server), subid, append)
-            if (count <= 0) {
-                count = parseBatchConfig(server, subid, append)
-            }
-            if (count <= 0) {
-                count = parseCustomConfigServer(server, subid, append)
-            }
-
+            val count = parseConfigViaSub(server, subid, append)
             var countSub = parseBatchSubscription(server)
             if (countSub <= 0) {
                 countSub = parseBatchSubscription(Utils.decode(server))
@@ -579,12 +572,16 @@ object AngConfigManager {
      * @return The number of configurations parsed.
      */
     private fun parseConfigViaSub(server: String?, subid: String, append: Boolean): Int {
-        var count = parseBatchConfig(Utils.decode(server), subid, append)
+        val decoded = Utils.decode(server)
+        var count = parseBatchConfig(decoded, subid, append)
         if (count <= 0) {
             count = parseBatchConfig(server, subid, append)
         }
         if (count <= 0) {
             count = parseCustomConfigServer(server, subid, append)
+        }
+        if (count <= 0 && decoded.contains("\"outbounds\"")) {
+            count = parseCustomConfigServer(decoded, subid, append)
         }
         return count
     }

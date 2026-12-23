@@ -1,15 +1,19 @@
 package com.v2ray.ang.amelia
 
+import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.gson.JsonParser
 import com.v2ray.ang.BuildConfig
+import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.core.CoreOutboundBuilder
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.fmt.SocksFmt
 import com.v2ray.ang.fmt.VlessFmt
+import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.util.JsonUtil
 import java.io.DataInputStream
 import java.net.InetAddress
@@ -25,6 +29,33 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class XrayOutboundDeviceTest {
+    @Test fun previousBase64ProfileSurvivesImportStartupAndDelayCheck() {
+        val raw = """{"inbounds":[],"outbounds":[{"protocol":"socks","tag":"old","settings":{
+            "servers":[{"address":"127.0.0.1","port":1080,"users":[{"user":"a","pass":"p"},{"user":"b","pass":"q"}]},
+                       {"address":"127.0.0.1","port":1081}]}}],"routing":{"rules":[]},"dns":{"servers":["localhost"]}}"""
+        val group = java.util.UUID.randomUUID().toString()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        try {
+            val encoded = Base64.encodeToString(raw.toByteArray(), Base64.NO_WRAP)
+            assertEquals(1, AngConfigManager.importBatchConfig(encoded, group, true).first)
+            val guid = MmkvManager.decodeServerList(group).single()
+            assertEquals("127.0.0.1", MmkvManager.decodeServerConfig(guid)?.server)
+            val normal = CoreConfigManager.getV2rayConfig(context, guid)
+            val delay = CoreConfigManager.getV2rayConfig4Speedtest(context, guid)
+            for (config in listOf(normal, delay)) {
+                assertTrue(config.errorMessage, config.status)
+                val root = JsonParser.parseString(config.content).asJsonObject
+                val outbounds = root.getAsJsonArray("outbounds")
+                assertEquals(3, outbounds.size())
+                assertEquals("b", outbounds[1].asJsonObject.getAsJsonObject("settings")["user"].asString)
+                assertEquals("localhost", root.getAsJsonObject("dns").getAsJsonArray("servers")[0].asString)
+            }
+            assertEquals(raw, MmkvManager.decodeServerRaw(guid))
+        } finally {
+            MmkvManager.removeServers(MmkvManager.decodeServerList(group).toList(), group)
+        }
+    }
+
     @Test fun generatorsAndRealCoreLoopback() {
         CoreNativeManager.initCoreEnv(InstrumentationRegistry.getInstrumentation().targetContext)
         val version = CoreNativeManager.getLibVersion()
