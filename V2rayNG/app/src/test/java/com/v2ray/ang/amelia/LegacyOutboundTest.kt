@@ -2,10 +2,11 @@ package com.v2ray.ang.amelia
 
 import com.google.gson.JsonParser
 import com.v2ray.ang.fmt.CustomFmt
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Test
 
 class LegacyOutboundTest {
     private val raw = """
@@ -79,10 +80,12 @@ class LegacyOutboundTest {
         }
     }
 
-    @Test(expected = IllegalArgumentException::class)
+    @Test
     fun invalidEmptyGroupCannotSilentlyRemoveAnOutbound() {
-        CustomFmt.normalizeOutbounds(JsonParser.parseString(
-            """{"outbounds":[{"protocol":"socks","settings":{"servers":[]}}]}"""
-        ).asJsonObject)
+        assertThrows(IllegalArgumentException::class.java) {
+            CustomFmt.normalizeOutbounds(JsonParser.parseString(
+                """{"outbounds":[{"protocol":"socks","settings":{"servers":[]}}]}"""
+            ).asJsonObject)
+        }
     }
 }
