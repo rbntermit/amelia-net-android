@@ -2,6 +2,7 @@ package com.v2ray.ang.handler
 
 import android.content.Context
 import android.text.TextUtils
+import com.google.gson.JsonObject
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.dto.SubscriptionUpdateResult
@@ -308,8 +309,8 @@ object AngConfigManager {
             && server.contains("routing")
         ) {
             try {
-                val serverList: Array<Any> =
-                    JsonUtil.fromJson(server, Array<Any>::class.java) ?: arrayOf()
+                val serverList: Array<JsonObject> =
+                    JsonUtil.fromJson(server, Array<JsonObject>::class.java) ?: arrayOf()
 
                 if (serverList.isNotEmpty()) {
                     val configs = serverList.reversed().map { srv ->
