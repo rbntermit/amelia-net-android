@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">সব গতি মাপুন</string>
+    <string name="amelia_speed_start">শুরু</string>
+    <string name="amelia_speed_progress">%1$d / %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">থেমেছে · পরীক্ষিত %1$d/%2$d</string>
+    <string name="amelia_speed_done">শেষ · পরীক্ষিত %1$d/%2$d</string>
+    <string name="amelia_speed_reserve">শুধু টেলিগ্রাম</string>
+    <string name="amelia_speed_skipped">বাদ গেছে</string>
+    <string name="amelia_speed_waiting">অপেক্ষায়</string>
+    <string name="amelia_speed_missing">ফল নেই</string>
+    <string name="amelia_speed_offline">নেটওয়ার্ক নেই। পরীক্ষা করতে ইন্টারনেটে যুক্ত হন।</string>
+    <string name="amelia_speed_changed">নেটওয়ার্ক বা লোকেশন তালিকা বদলেছে। ফলাফল আর তুলনা করা যাবে না। নতুন করে পরীক্ষা করুন।</string>
+    <string name="amelia_speed_success">সফল পরীক্ষা · %1$d</string>
+    <string name="amelia_speed_none">কোনো লোকেশনেই ফল পাওয়া যায়নি।</string>
+    <string name="amelia_speed_winner">দ্রুততম</string>
+    <string name="amelia_speed_busy">সমস্যা নির্ণয়ের আগে গতি পরীক্ষা শেষ করুন।</string>
+    <string name="amelia_speed_stop">থামান</string>
+    <string name="amelia_speed_value">≈ %1$s মেগাবিট/সে</string>
+    <string name="amelia_speed_measure">গতি পরীক্ষা (১০ এমবি)</string>
+    <string name="amelia_speed_testing">মাপা হচ্ছে…</string>
+    <string name="amelia_speed_cancel">বাতিল</string>
+    <string name="amelia_speed_failed">এই লোকেশন দিয়ে গতি মাপা যায়নি</string>
+    <string name="amelia_speed_quick">দ্রুত · প্রতি লোকেশনে সর্বোচ্চ %1$d এমবি</string>
+    <string name="amelia_speed_normal">সাধারণ · প্রতি লোকেশনে সর্বোচ্চ %1$d এমবি</string>
+    <string name="amelia_speed_preview">প্রাথমিক অনুমান</string>
+    <string name="amelia_speed_notice">নির্বাচিত লোকেশন দিয়ে একে একে ডাউনলোড হবে। শুধু Telegram-এর লোকেশন বাদ যাবে। VPN অপরিবর্তিত থাকবে। পরীক্ষার ডেটা ও অতিরিক্ত ট্রাফিক প্যাকেজ ও কোটা থেকে কাটা হতে পারে।</string>
+    <string name="amelia_speed_clear">নির্বাচন বাতিল</string>
+    <string name="amelia_speed_select_all">সব বাছুন</string>
+    <string name="amelia_speed_mobile">সীমিত নেটওয়ার্ক · %1$dটি লোকেশন · সর্বোচ্চ %2$d এমবি ও অতিরিক্ত ট্রাফিক</string>
+    <string name="amelia_speed_total">%1$dটি লোকেশন · সর্বোচ্চ %2$d এমবি ও অতিরিক্ত ট্রাফিক</string>
+    <string name="amelia_speed_resume">চালিয়ে যান</string>
+    <string name="amelia_speed_retry">ব্যর্থগুলো আবার পরীক্ষা করুন</string>
+    <string name="amelia_speed_top">ভিডিওর জন্য · ডাউনলোড গতি অনুযায়ী</string>
+    <string name="amelia_speed_current">%1$s · বর্তমান</string>
+    <string name="amelia_speed_ping">পিং %1$d মিলিসেকেন্ড</string>
+    <string name="amelia_speed_close">গতি কাছাকাছি। পার্থক্যটি কাকতালীয় হতে পারে।</string>
+    <string name="amelia_speed_new">নতুন পরীক্ষা</string>
+    <string name="amelia_speed_solo">আলাদা পরীক্ষা · %1$s মেগাবিট/সে</string>
+</resources>

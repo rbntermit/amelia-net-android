@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">全部測速</string>
+    <string name="amelia_speed_start">開始</string>
+    <string name="amelia_speed_progress">%1$d / %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">已停止 · 已測試 %1$d/%2$d</string>
+    <string name="amelia_speed_done">已完成 · 已測試 %1$d/%2$d</string>
+    <string name="amelia_speed_reserve">僅 Telegram</string>
+    <string name="amelia_speed_skipped">已略過</string>
+    <string name="amelia_speed_waiting">排隊中</string>
+    <string name="amelia_speed_missing">無結果</string>
+    <string name="amelia_speed_offline">無法連線。請連上網路再測試。</string>
+    <string name="amelia_speed_changed">網路或位置清單已變更，無法再比較結果。請重新測試。</string>
+    <string name="amelia_speed_success">成功次數 · %1$d</string>
+    <string name="amelia_speed_none">所有位置均未取得結果。</string>
+    <string name="amelia_speed_winner">最快</string>
+    <string name="amelia_speed_busy">請先結束測速再執行診斷。</string>
+    <string name="amelia_speed_stop">停止</string>
+    <string name="amelia_speed_value">≈ %1$s Mbps</string>
+    <string name="amelia_speed_measure">測速（10 MB）</string>
+    <string name="amelia_speed_testing">測速中…</string>
+    <string name="amelia_speed_cancel">取消</string>
+    <string name="amelia_speed_failed">無法透過此位置測速</string>
+    <string name="amelia_speed_quick">快速 · 每個位置最多 %1$d MB</string>
+    <string name="amelia_speed_normal">一般 · 每個位置最多 %1$d MB</string>
+    <string name="amelia_speed_preview">初步估計</string>
+    <string name="amelia_speed_notice">會透過所選位置逐一下載，略過僅供 Telegram 使用的備用位置。VPN 維持原狀。測試資料和額外流量可能計入電信方案與配額。</string>
+    <string name="amelia_speed_clear">取消全選</string>
+    <string name="amelia_speed_select_all">全選</string>
+    <string name="amelia_speed_mobile">計量付費網路 · %1$d 個位置 · 最多 %2$d MB，另有額外流量</string>
+    <string name="amelia_speed_total">%1$d 個位置 · 最多 %2$d MB，另有額外流量</string>
+    <string name="amelia_speed_resume">繼續</string>
+    <string name="amelia_speed_retry">重試失敗的位置</string>
+    <string name="amelia_speed_top">觀看影片 · 依下載速度排序</string>
+    <string name="amelia_speed_current">%1$s · 目前</string>
+    <string name="amelia_speed_ping">延遲 %1$d 毫秒</string>
+    <string name="amelia_speed_close">速度相近，差異可能來自隨機波動。</string>
+    <string name="amelia_speed_new">重新測試</string>
+    <string name="amelia_speed_solo">單次測速 · %1$s Mbps</string>
+</resources>

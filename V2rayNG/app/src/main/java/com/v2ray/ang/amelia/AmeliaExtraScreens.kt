@@ -103,6 +103,8 @@ class ExtraCallbacks(
     val onCrashReports: (Boolean) -> Unit,
     /** Long press on a location → speed test through it. */
     val onMeasureSpeed: (String) -> Unit,
+    val onMeasureAll: (AmeliaSpeed.Plan) -> Unit,
+    val onStopSpeed: () -> Unit,
     /** "⚡ Подключить лучший". */
     val onConnectBest: () -> Unit,
     /** 1.8.2: "Вернуться на обычную" under "Вы на резервной локации". */

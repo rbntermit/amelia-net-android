@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">Скорость всех</string>
+    <string name="amelia_speed_start">Начать</string>
+    <string name="amelia_speed_progress">%1$d из %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">Остановлено · проверено %1$d из %2$d</string>
+    <string name="amelia_speed_done">Готово · проверено %1$d из %2$d</string>
+    <string name="amelia_speed_reserve">Только Telegram</string>
+    <string name="amelia_speed_skipped">Пропущено</string>
+    <string name="amelia_speed_waiting">В очереди</string>
+    <string name="amelia_speed_missing">Нет замера</string>
+    <string name="amelia_speed_offline">Нет сети. Подключитесь к интернету для проверки.</string>
+    <string name="amelia_speed_changed">Сеть или список локаций изменились. Сравнивать результаты уже нельзя. Начните новую проверку.</string>
+    <string name="amelia_speed_success">Успешных замеров · %1$d</string>
+    <string name="amelia_speed_none">Ни одна локация не дала результата.</string>
+    <string name="amelia_speed_winner">Самая быстрая</string>
+    <string name="amelia_speed_busy">Завершите замер скорости перед диагностикой.</string>
+    <string name="amelia_speed_stop">Остановить</string>
+    <string name="amelia_speed_value">≈ %1$s Мбит/с</string>
+    <string name="amelia_speed_measure">Замерить скорость (10 МБ)</string>
+    <string name="amelia_speed_testing">Замеряем…</string>
+    <string name="amelia_speed_cancel">Отмена</string>
+    <string name="amelia_speed_failed">Не удалось замерить скорость через эту локацию</string>
+    <string name="amelia_speed_quick">Быстро · до %1$d МБ на локацию</string>
+    <string name="amelia_speed_normal">Обычно · до %1$d МБ на локацию</string>
+    <string name="amelia_speed_preview">Предварительно</string>
+    <string name="amelia_speed_notice">Проверим по очереди без смены VPN. Резерв для Telegram пропустим. Трафик может расходовать пакет и квоту.</string>
+    <string name="amelia_speed_clear">Снять выбор</string>
+    <string name="amelia_speed_select_all">Выбрать все</string>
+    <string name="amelia_speed_mobile">Сеть с лимитом · локаций %1$d\nДо %2$d МБ + служебный трафик</string>
+    <string name="amelia_speed_total">Выбрано локаций · %1$d\nДо %2$d МБ + служебный трафик</string>
+    <string name="amelia_speed_resume">Продолжить</string>
+    <string name="amelia_speed_retry">Повторить неудачные</string>
+    <string name="amelia_speed_top">Для видео · по скорости скачивания</string>
+    <string name="amelia_speed_current">%1$s · текущая</string>
+    <string name="amelia_speed_ping">Пинг %1$d мс</string>
+    <string name="amelia_speed_close">Скорости близки. Разница может быть случайной.</string>
+    <string name="amelia_speed_new">Новая проверка</string>
+    <string name="amelia_speed_solo">Отдельный замер · %1$s Мбит/с</string>
+</resources>

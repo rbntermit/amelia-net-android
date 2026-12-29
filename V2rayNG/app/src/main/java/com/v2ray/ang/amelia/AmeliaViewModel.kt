@@ -149,6 +149,12 @@ data class AmeliaUiState(
     val speeds: Map<String, Double> = emptyMap(),
     /** Guid of the location whose speed is being measured. */
     val speedTesting: String? = null,
+    val speedRound: AmeliaSpeed.Round? = null,
+    val speedLink: AmeliaSpeed.Link? = null,
+    // Invalidates old confirmations even after A → B → A or a very fast completed round.
+    val speedRevision: Long = 0L,
+    val speedPings: Map<String, AmeliaSpeed.Ping> = emptyMap(),
+    val singleSpeed: Pair<String, Double?>? = null,
     // ---- 1.2.0 ----
     /** When the newest shown result was measured, epoch millis; 0 = never. */
     val checkedAt: Long = 0L,
@@ -330,6 +336,9 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         viewModelScope.launch {
+            AmeliaSpeed.links(getApplication()).collect(::speedLinkChanged)
+        }
+        viewModelScope.launch {
             serviceEvents.events.collect(::onServiceEvent)
         }
         // 1.7.1: a failed install (e.g. Play Protect) shows its window right away
@@ -416,6 +425,7 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Checks every location with a real request through it, at most [AmeliaReport.TEST_TIMEOUT_MS]. */
     fun startReport() {
+        if (speedJob?.isCompleted == false) return showMessage(R.string.amelia_speed_busy)
         val locations = _state.value.locations
         if (_state.value.pinging) {
             serviceEvents.cancelPingAll()
@@ -845,6 +855,7 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
 
     private class ChecksSnapshot(
         val pings: Map<String, Long>,
+        val speedPings: Map<String, AmeliaSpeed.Ping>,
         val checkedAt: Long,
         val lastCheckMs: Long,
         val operatorMarks: Map<String, AmeliaHints.Mark>,
@@ -867,7 +878,16 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
         val marks = locations.mapNotNull { l ->
             AmeliaHints.mark(l.hostPort, hints, store.entries[l.name], net, now)?.let { l.guid to it }
         }.toMap()
+        // A legacy name-only ping is usable only with a unique, matching endpoint on this network.
+        val counts = locations.groupingBy { it.name }.eachCount()
+        val known = AmeliaChecks.fresh(store, now, net)
+        val speedPings = locations.mapNotNull { location ->
+            val ping = known[location.name] ?: return@mapNotNull null
+            if (counts[location.name] != 1 || !ping.ok || "${ping.host}:${ping.port}" != location.hostPort) return@mapNotNull null
+            location.guid to AmeliaSpeed.Ping(ping.ms, ping.ts)
+        }.toMap()
         return ChecksSnapshot(
+            speedPings = speedPings,
             pings = AmeliaManager.getPings(),
             checkedAt = store.entries.values.filter { it.name in names }.maxOfOrNull { it.ts } ?: 0L,
             lastCheckMs = store.lastFullMs,
@@ -885,6 +905,7 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
             _state.update {
                 it.copy(
                     pings = if (it.pinging) it.pings else c.pings,
+                    speedPings = recentSpeedPings(c.speedPings, it.speedPings),
                     checkedAt = c.checkedAt,
                     lastCheckMs = c.lastCheckMs,
                     operatorMarks = c.operatorMarks,
@@ -965,16 +986,96 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private var speedJob: Job? = null
+    private var speedNetworkChangedAt = 0L
 
-    /** Long press → "Замерить скорость": 10 MB through that location, only when asked. */
+    private fun recentSpeedPings(
+        cached: Map<String, AmeliaSpeed.Ping>,
+        live: Map<String, AmeliaSpeed.Ping>,
+    ): Map<String, AmeliaSpeed.Ping> {
+        val result = cached.filterValues { it.at >= speedNetworkChangedAt }.toMutableMap()
+        for ((guid, ping) in live) {
+            if (ping.at >= (result[guid]?.at ?: speedNetworkChangedAt)) result[guid] = ping
+        }
+        return result
+    }
+
+    private fun speedLinkChanged(link: AmeliaSpeed.Link?) {
+        if (_state.value.speedLink == link) return
+        if (_state.value.speedLink != null) speedNetworkChangedAt = System.currentTimeMillis()
+        stopSpeed()
+        _state.update {
+            it.copy(
+                speedLink = link,
+                speedRevision = it.speedRevision + 1,
+                speedRound = it.speedRound?.invalidate(),
+                speedPings = if (it.speedLink == null && speedNetworkChangedAt == 0L) it.speedPings else emptyMap(),
+                singleSpeed = null,
+            )
+        }
+    }
+
     fun measureSpeed(guid: String) {
-        if (speedJob?.isActive == true) return
+        val state = _state.value
+        startSpeed(AmeliaSpeed.Plan(state.locations, state.speedLink, listOf(guid), revision = state.speedRevision), batch = false)
+    }
+
+    fun measureAll(confirmed: AmeliaSpeed.Plan) = startSpeed(confirmed, batch = true)
+
+    fun stopSpeed() {
+        speedJob?.cancel()
+    }
+
+    private fun startSpeed(plan: AmeliaSpeed.Plan, batch: Boolean) {
+        val state = _state.value
+        if (!AmeliaSpeed.idle(state, speedJob)) return
+        if (!plan.validFor(state)) {
+            showMessage(if (state.speedLink == null) R.string.amelia_speed_offline else R.string.amelia_speed_changed)
+            return
+        }
+        val link = plan.link ?: return
+        val app = getApplication<Application>()
+        _state.update { it.copy(speedRevision = it.speedRevision + 1) }
         speedJob = viewModelScope.launch {
-            _state.update { it.copy(speedTesting = guid) }
-            val mbps = withContext(Dispatchers.IO) { AmeliaSpeed.measure(getApplication(), guid) }
-            val speeds = withContext(Dispatchers.IO) { AmeliaSpeed.byGuid() }
-            _state.update { it.copy(speedTesting = null, speeds = speeds) }
-            if (mbps == null) showMessage(R.string.amelia_speed_failed)
+            try {
+                AmeliaSpeed.runRound(
+                    plan.selected,
+                    mode = plan.mode,
+                    resume = plan.previous?.takeIf { plan.continuing },
+                    measure = { guid ->
+                        withContext(Dispatchers.IO) {
+                            if (AmeliaSpeed.link(app) != link) throw AmeliaSpeed.LinkChanged()
+                            if (AmeliaManager.getLocations() != plan.locations) throw AmeliaSpeed.ListChanged()
+                            val value = AmeliaSpeed.measure(app, guid, plan.mode, link)
+                            if (AmeliaManager.getLocations() != plan.locations) throw AmeliaSpeed.ListChanged()
+                            value
+                        }
+                    },
+                    onFailure = { guid, e ->
+                        withContext(Dispatchers.IO) {
+                            LogUtil.w(AppConfig.TAG, "Amelia speed measurement failed ($guid, ${e.javaClass.simpleName})")
+                        }
+                    },
+                ) { round ->
+                    _state.update { old ->
+                        old.copy(
+                            speedTesting = round.current,
+                            speedRound = if (batch) round else old.speedRound,
+                            singleSpeed = if (!batch && round.finished) {
+                                plan.selected.single() to round.results[plan.selected.single()]
+                            } else null,
+                            speeds = if (plan.mode == AmeliaSpeed.Mode.QUICK) old.speeds
+                            else old.speeds - round.results.keys + round.measured,
+                        )
+                    }
+                    if (!batch && round.finished && round.best == null) showMessage(R.string.amelia_speed_failed)
+                }
+            } catch (e: AmeliaSpeed.Changed) {
+                _state.update { it.copy(speedRound = it.speedRound?.invalidate()) }
+                if (e is AmeliaSpeed.ListChanged) reload()
+                showMessage(R.string.amelia_speed_changed)
+            } finally {
+                _state.update { it.copy(speedTesting = null, speedRound = it.speedRound?.stop()) }
+            }
         }
     }
 
@@ -1445,12 +1546,14 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
     private var pingTimeoutJob: Job? = null
 
     private var pingStartedAt = 0L
+    private var pingSpeedRevision = 0L
 
     /**
      * Starts measuring every location; a second tap cancels. [silent]: refresh in the background
      * without clearing the last known results first.
      */
     fun pingAll(silent: Boolean = false) {
+        if (speedJob?.isCompleted == false) return
         if (_state.value.pinging) {
             serviceEvents.cancelPingAll()
             finishPing()
@@ -1460,6 +1563,7 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
         val id = java.util.UUID.randomUUID().toString()
         pingRequestId = id
         pingStartedAt = System.currentTimeMillis()
+        pingSpeedRevision = _state.value.speedRevision
         _state.update { it.copy(pinging = true, pings = if (silent) it.pings else emptyMap()) }
         serviceEvents.requestPingAll(id, AmeliaConfig.SUBSCRIPTION_ID)
         pingTimeoutJob?.cancel()
@@ -1541,6 +1645,7 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun logout() {
+        stopSpeed()
         loadJob?.cancel()
         closeSupport()
         viewModelScope.launch {
@@ -1558,6 +1663,7 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
     fun setSitePageError(page: AmeliaSite.Page?) = _state.update { it.copy(sitePageError = page) }
 
     private fun runLoad(silent: Boolean, isRefresh: Boolean, block: () -> AmeliaManager.Outcome) {
+        stopSpeed()
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             _state.update { it.copy(busy = true) }
@@ -1610,6 +1716,8 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
             ).also { AmeliaExpiry.check(getApplication(), it.info) }
         }
         val checks = withContext(Dispatchers.IO) { checksSnapshot() }
+        val sameLocations = _state.value.locations == snapshot.locations
+        if (!sameLocations) stopSpeed()
         _state.update {
             it.copy(
                 loaded = true,
@@ -1627,7 +1735,15 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
                 vpnPermission = snapshot.vpnPermission,
                 autoMode = snapshot.autoMode,
                 batteryOk = snapshot.batteryOk,
-                speeds = snapshot.speeds,
+                speeds = if (sameLocations && it.speedTesting != null) it.speeds else snapshot.speeds,
+                speedRevision = if (sameLocations) it.speedRevision else it.speedRevision + 1,
+                speedRound = when {
+                    !snapshot.hasKey -> null
+                    sameLocations -> it.speedRound
+                    else -> it.speedRound?.invalidate()
+                },
+                singleSpeed = if (sameLocations && it.speedTesting != null) it.singleSpeed else null,
+                speedPings = recentSpeedPings(checks.speedPings, if (sameLocations) it.speedPings else emptyMap()),
                 announceDismissed = snapshot.announceDismissed,
                 // the open screen shows the thread: nothing unread there
                 supportUnread = snapshot.supportUnread && it.support == null,
@@ -1671,7 +1787,14 @@ class AmeliaViewModel(app: Application) : AndroidViewModel(app) {
             is AmeliaServiceEvents.Event.Traffic -> _state.update { it.copy(traffic = event.traffic) }
 
             is AmeliaServiceEvents.Event.Ping -> when (event.requestId) {
-                pingRequestId -> _state.update { it.copy(pings = it.pings + (event.guid to event.delayMs)) }
+                pingRequestId -> _state.update {
+                    it.copy(
+                        pings = it.pings + (event.guid to event.delayMs),
+                        speedPings = if (pingSpeedRevision == it.speedRevision) {
+                            it.speedPings + (event.guid to AmeliaSpeed.Ping(event.delayMs, System.currentTimeMillis()))
+                        } else it.speedPings,
+                    )
+                }
                 reportRequestId -> onReportPing(event)
             }
 

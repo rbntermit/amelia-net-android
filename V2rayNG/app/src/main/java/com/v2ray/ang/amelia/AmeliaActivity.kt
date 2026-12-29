@@ -167,6 +167,8 @@ class AmeliaActivity : HelperBaseComponentActivity() {
                 onGift = ::openGift,
                 onShop = ::openShop,
                 onMeasureSpeed = viewModel::measureSpeed,
+                onMeasureAll = viewModel::measureAll,
+                onStopSpeed = viewModel::stopSpeed,
                 onAllowBackground = ::openBatterySettings,
                 onBatteryCardDone = viewModel::batteryCardDone,
                 onCrashReports = viewModel::setCrashEnabled,
@@ -467,6 +469,7 @@ class AmeliaActivity : HelperBaseComponentActivity() {
     }
 
     override fun onStop() {
+        if (!isChangingConfigurations) viewModel.stopSpeed()
         AmeliaInstaller.uiVisible = false
         super.onStop()
     }

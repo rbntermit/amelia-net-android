@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,6 +80,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -115,7 +117,7 @@ internal object Brand {
     val Red = Color(0xFFFF6B6B)
 }
 
-private val BrandColors = darkColorScheme(
+internal val BrandColors = darkColorScheme(
     primary = Brand.Sky,
     onPrimary = Brand.Night,
     secondary = Brand.Indigo,
@@ -513,7 +515,7 @@ private fun HomeScreen(
     onJournal: () -> Unit,
     onSettings: () -> Unit,
 ) {
-    var showLocations by remember { mutableStateOf(false) }
+    var showLocations by rememberSaveable { mutableStateOf(false) }
     var confirmLogout by remember { mutableStateOf(false) }
     var showMine by remember { mutableStateOf(false) }
 
@@ -585,7 +587,7 @@ private fun HomeScreen(
             AnnounceBanner(it, onOpenUrl, onClose = extra.onDismissAnnounce)
             Spacer(Modifier.height(12.dp))
         }
-        LocationSelector(state, onClick = { showLocations = true })
+        LocationSelector(state, onClick = { showLocations = true }, onStopSpeed = extra.onStopSpeed)
         if (state.locations.size > 1) {
             Spacer(Modifier.height(10.dp))
             ConnectBestButton(extra.onConnectBest)
@@ -622,6 +624,8 @@ private fun HomeScreen(
             onRefresh = onRefresh,
             onPingAll = onPingAll,
             onMeasureSpeed = extra.onMeasureSpeed,
+            onMeasureAll = extra.onMeasureAll,
+            onStopSpeed = extra.onStopSpeed,
             onDismiss = { showLocations = false },
         )
     }
@@ -907,7 +911,7 @@ private fun PingBadge(ms: Long?, pinging: Boolean, reserve: Boolean = false) {
 }
 
 @Composable
-private fun LocationSelector(state: AmeliaUiState, onClick: () -> Unit) {
+internal fun LocationSelector(state: AmeliaUiState, onClick: () -> Unit, onStopSpeed: () -> Unit) {
     Glass(Modifier.fillMaxWidth(), onClick = onClick) {
         Row(Modifier.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -919,118 +923,223 @@ private fun LocationSelector(state: AmeliaUiState, onClick: () -> Unit) {
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                CheckedAgo(state.checkedAt, state.lastCheckMs)
+                if (state.speedTesting == null) {
+                    CheckedAgo(state.checkedAt, state.lastCheckMs)
+                } else {
+                    val round = state.speedRound
+                    val name = speedLabels(state.locations)[state.speedTesting].orEmpty()
+                    Text(
+                        if (round?.current == null) stringResource(R.string.amelia_speed_testing)
+                        else stringResource(R.string.amelia_speed_progress, round.results.size + 1, round.targets.size, name),
+                        color = Brand.Sky, style = MaterialTheme.typography.labelMedium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
-            PingBadge(
-                state.selectedGuid?.let { state.pings[it] }, pinging = false,
-                reserve = AmeliaReserve.isReserve(state.selectedName),
-            )
+            if (state.speedTesting != null) {
+                TextButton(onClick = onStopSpeed) {
+                    Text(stringResource(R.string.amelia_speed_stop), color = Brand.Amber)
+                }
+            } else {
+                PingBadge(
+                    state.selectedGuid?.let { state.pings[it] }, pinging = false,
+                    reserve = AmeliaReserve.isReserve(state.selectedName),
+                )
+            }
             Spacer(Modifier.width(8.dp))
             Text("›", color = Brand.Sky, fontSize = 28.sp, fontWeight = FontWeight.Light)
         }
     }
 }
 
+/** Stack long action labels before a large font would break words across lines. */
+@Composable
+private fun LocationControlRow(modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        if (maxWidth < 296.dp * LocalDensity.current.fontScale) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { content(Modifier.fillMaxWidth()) }
+        } else {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) { content(Modifier.weight(1f)) }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class) // ModalBottomSheet; no stable alternative in the pinned BOM
 @Composable
-private fun LocationsSheet(
+internal fun LocationsSheet(
     state: AmeliaUiState,
     onSelect: (String) -> Unit,
     onRefresh: () -> Unit,
     onPingAll: () -> Unit,
     onMeasureSpeed: (String) -> Unit,
+    onMeasureAll: (AmeliaSpeed.Plan) -> Unit,
+    onStopSpeed: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val locations = remember(state.locations) { state.locations.distinctBy { it.guid } }
+    val targets = remember(locations) { AmeliaSpeed.targets(locations) }
+    val round = state.speedRound
+    val running = state.speedTesting != null
+    val labels = remember(state.locations) { speedLabels(state.locations) }
+    val canTest = AmeliaSpeed.idle(state, null)
+    val canMeasure = canTest && state.speedLink != null
+    var pending by remember { mutableStateOf<AmeliaSpeed.Plan?>(null) }
+    pending?.let { plan ->
+        SpeedPlanDialog(
+            plan, state, canMeasure,
+            onStart = { confirmed ->
+                if (pending != null) {
+                    pending = null
+                    onMeasureAll(confirmed)
+                }
+            },
+            onDismiss = { pending = null },
+        )
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Color(0xFF141B4A),
     ) {
-        Row(Modifier.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.amelia_locations),
-                color = Brand.Text,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.weight(1f),
-            )
-            TextButton(onClick = onRefresh, enabled = !state.busy && !state.pinging) {
-                Text(stringResource(R.string.amelia_menu_refresh), color = Brand.Muted)
-            }
-        }
-        CheckedAgo(state.checkedAt, state.lastCheckMs, Modifier.padding(horizontal = 20.dp))
-        // Happ-style "ping all": measures every location through its own core instance
-        Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            GradientButton(
-                text = "⚡ " + stringResource(if (state.pinging) R.string.amelia_ping_stop else R.string.amelia_ping_all),
-                enabled = state.locations.isNotEmpty(),
-                onClick = onPingAll,
-            )
-        }
-        if (state.pinging) {
-            LinearProgressIndicator(
-                progress = {
-                    if (state.locations.isEmpty()) 0f
-                    else state.pings.size.toFloat() / state.locations.size
-                },
-                color = Brand.Sky,
-                trackColor = Brand.Glass,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
-            )
-        }
-        state.operatorNote?.let { OperatorNoteLine(it, Modifier.padding(horizontal = 20.dp)) }
-        if (state.locations.isEmpty()) {
-            Text(
-                stringResource(R.string.amelia_no_locations),
-                color = Brand.Muted,
-                modifier = Modifier.padding(20.dp),
-            )
+        // Keep the stop control reachable while the list and results scroll together.
+        if (running) {
+            Button(
+                onClick = onStopSpeed, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Brand.Amber, contentColor = Brand.Night),
+            ) { Text(stringResource(R.string.amelia_speed_stop)) }
         }
         LazyColumn(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(state.locations, key = { it.guid }) { location ->
+            item {
+                LocationControlRow(Modifier.padding(horizontal = 8.dp)) { cell ->
+                    Text(
+                        stringResource(R.string.amelia_locations),
+                        color = Brand.Text, style = MaterialTheme.typography.titleLarge, modifier = cell,
+                    )
+                    TextButton(onClick = onRefresh, enabled = canTest) {
+                        Text(stringResource(R.string.amelia_menu_refresh), color = Brand.Muted)
+                    }
+                }
+                CheckedAgo(state.checkedAt, state.lastCheckMs, Modifier.padding(horizontal = 8.dp))
+                if (!running) {
+                    LocationControlRow(Modifier.padding(vertical = 8.dp)) { cell ->
+                        Button(
+                            onClick = onPingAll,
+                            enabled = state.locations.isNotEmpty() && (canTest || state.pinging),
+                            modifier = cell,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Brand.Glass, contentColor = Brand.Text),
+                        ) {
+                            Text(stringResource(if (state.pinging) R.string.amelia_ping_stop else R.string.amelia_ping_all), textAlign = TextAlign.Center)
+                        }
+                        Button(
+                            onClick = { pending = AmeliaSpeed.Plan(state.locations, state.speedLink, targets, revision = state.speedRevision) },
+                            enabled = canMeasure && targets.isNotEmpty(),
+                            modifier = cell,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Brand.Sky, contentColor = Brand.Night),
+                        ) { Text(stringResource(R.string.amelia_speed_all), textAlign = TextAlign.Center) }
+                    }
+                }
+                if (state.speedLink == null) {
+                    Text(stringResource(R.string.amelia_speed_offline), color = Brand.Amber)
+                }
+                if (state.pinging) {
+                    LinearProgressIndicator(
+                        progress = { if (state.locations.isEmpty()) 0f else state.pings.size.toFloat() / state.locations.size },
+                        color = Brand.Sky, trackColor = Brand.Glass,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                    )
+                }
+                state.operatorNote?.let { OperatorNoteLine(it, Modifier.padding(horizontal = 8.dp)) }
+                if (state.locations.isEmpty()) {
+                    Text(stringResource(R.string.amelia_no_locations), color = Brand.Muted, modifier = Modifier.padding(8.dp))
+                }
+            }
+            if (round != null) {
+                item { SpeedResults(state, round, labels, canMeasure) { pending = it } }
+            }
+            items(locations, key = { it.guid }) { location ->
                 val selected = location.guid == state.selectedGuid
                 val shape = RoundedCornerShape(16.dp)
                 var menu by remember { mutableStateOf(false) }
                 Box {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(shape)
-                        .background(if (selected) Color(0x3359ABFF) else Brand.Glass, shape)
-                        // long press: "Замерить скорость" (1.3.0), never automatic
-                        .combinedClickable(
-                            role = Role.RadioButton,
-                            onClick = { onSelect(location.guid) },
-                            onLongClick = { menu = true },
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .clip(shape)
+                            .background(if (selected) Color(0x3359ABFF) else Brand.Glass, shape)
+                            // long press: "Замерить скорость" (1.3.0), never automatic
+                            .combinedClickable(
+                                role = Role.RadioButton,
+                                onClick = { onSelect(location.guid) },
+                                onLongClickLabel = stringResource(R.string.amelia_speed_measure),
+                                onLongClick = if (canMeasure && location.guid in targets) ({ menu = true }) else null,
+                            )
+                            .semantics { this.selected = selected }
+                            .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = selected,
+                            onClick = null,
+                            colors = RadioButtonDefaults.colors(selectedColor = Brand.Sky, unselectedColor = Brand.Muted),
+                            modifier = Modifier.padding(8.dp),
                         )
-                        .semantics { this.selected = selected }
-                        .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(
-                        selected = selected,
-                        onClick = null,
-                        colors = RadioButtonDefaults.colors(selectedColor = Brand.Sky, unselectedColor = Brand.Muted),
-                        modifier = Modifier.padding(8.dp),
-                    )
-                    Column(Modifier.weight(1f)) {
-                        Text(location.name, color = Brand.Text, style = MaterialTheme.typography.bodyLarge)
-                        OperatorMark(state.operatorMarks[location.guid])
+                        Column(Modifier.weight(1f)) {
+                            Text(labels.getValue(location.guid), color = Brand.Text, style = MaterialTheme.typography.bodyLarge)
+                            if (round?.best == location.guid) {
+                                Text(stringResource(R.string.amelia_speed_winner), color = Brand.Green, style = MaterialTheme.typography.labelLarge)
+                            }
+                            OperatorMark(state.operatorMarks[location.guid])
+                            PingBadge(state.pings[location.guid], state.pinging)
+                            when {
+                                AmeliaReserve.isReserve(location.name) ->
+                                    Text(stringResource(R.string.amelia_speed_reserve), color = Brand.Muted, style = MaterialTheme.typography.labelSmall)
+                                state.speedTesting == location.guid -> SpeedBadge(null, true)
+                                round == null -> SpeedBadge(state.speeds[location.guid], false)
+                                // A recycled GUID or a different network must not inherit the old reading.
+                                round.stale -> Unit
+                                location.guid !in round.targets ->
+                                    Text(stringResource(R.string.amelia_speed_skipped), color = Brand.Muted, style = MaterialTheme.typography.labelSmall)
+                                location.guid !in round.results ->
+                                    Text(stringResource(if (round.stopped) R.string.amelia_speed_skipped else R.string.amelia_speed_waiting),
+                                        color = Brand.Muted, style = MaterialTheme.typography.labelSmall)
+                                round.results[location.guid] == null ->
+                                    Text(stringResource(R.string.amelia_speed_missing), color = Brand.Amber, style = MaterialTheme.typography.labelSmall)
+                                else -> {
+                                    SpeedBadge(round.results[location.guid], false)
+                                    if (round.mode == AmeliaSpeed.Mode.QUICK) {
+                                        Text(stringResource(R.string.amelia_speed_preview), color = Brand.Amber, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                            if (state.singleSpeed?.first == location.guid && state.speedTesting == null) {
+                                val speed = state.singleSpeed.second
+                                if (speed == null) {
+                                    Text(stringResource(R.string.amelia_speed_failed), color = Brand.Amber, style = MaterialTheme.typography.labelSmall)
+                                } else if (round != null) {
+                                    Text(
+                                        stringResource(R.string.amelia_speed_solo, AmeliaSpeed.format(speed)),
+                                        color = Brand.Sky, style = MaterialTheme.typography.labelLarge,
+                                    )
+                                }
+                            }
+                        }
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        PingBadge(state.pings[location.guid], state.pinging, AmeliaReserve.isReserve(location.name))
-                        SpeedBadge(state.speeds[location.guid], state.speedTesting == location.guid)
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.amelia_speed_measure)) },
+                            enabled = canMeasure && location.guid in targets,
+                            onClick = { menu = false; onMeasureSpeed(location.guid) },
+                        )
                     }
-                }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(
-                        text = { Text(stringResource(R.string.amelia_speed_measure)) },
-                        enabled = state.speedTesting == null,
-                        onClick = { menu = false; onMeasureSpeed(location.guid) },
-                    )
-                }
                 }
             }
         }

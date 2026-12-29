@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">سرعت همه</string>
+    <string name="amelia_speed_start">شروع</string>
+    <string name="amelia_speed_progress">%1$d از %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">متوقف شد · بررسی‌شده %1$d از %2$d</string>
+    <string name="amelia_speed_done">تمام شد · بررسی‌شده %1$d از %2$d</string>
+    <string name="amelia_speed_reserve">فقط تلگرام</string>
+    <string name="amelia_speed_skipped">رد شد</string>
+    <string name="amelia_speed_waiting">در صف</string>
+    <string name="amelia_speed_missing">بدون نتیجه</string>
+    <string name="amelia_speed_offline">شبکه در دسترس نیست. برای آزمایش به اینترنت وصل شوید.</string>
+    <string name="amelia_speed_changed">شبکه یا فهرست مکان‌ها تغییر کرده است. نتیجه‌ها دیگر قابل مقایسه نیستند. آزمایش جدیدی شروع کنید.</string>
+    <string name="amelia_speed_success">آزمایش‌های موفق · %1$d</string>
+    <string name="amelia_speed_none">هیچ مکانی نتیجه نداد.</string>
+    <string name="amelia_speed_winner">سریع‌ترین</string>
+    <string name="amelia_speed_busy">پیش از عیب‌یابی آزمایش سرعت را پایان دهید.</string>
+    <string name="amelia_speed_stop">توقف</string>
+    <string name="amelia_speed_value">≈ %1$s مگابیت بر ثانیه</string>
+    <string name="amelia_speed_measure">آزمایش سرعت (۱۰ مگابایت)</string>
+    <string name="amelia_speed_testing">در حال سنجش…</string>
+    <string name="amelia_speed_cancel">لغو</string>
+    <string name="amelia_speed_failed">اندازه‌گیری سرعت از این مکان ممکن نشد</string>
+    <string name="amelia_speed_quick">سریع · حداکثر %1$d مگابایت برای هر مکان</string>
+    <string name="amelia_speed_normal">معمولی · حداکثر %1$d مگابایت برای هر مکان</string>
+    <string name="amelia_speed_preview">برآورد اولیه</string>
+    <string name="amelia_speed_notice">دانلود از مکان‌های انتخابی به نوبت انجام می‌شود. مکان‌های ویژهٔ تلگرام رد می‌شوند. VPN تغییر نمی‌کند. داده‌های آزمایش و ترافیک اضافی ممکن است از بسته و سهمیه کم شوند.</string>
+    <string name="amelia_speed_clear">لغو انتخاب</string>
+    <string name="amelia_speed_select_all">انتخاب همه</string>
+    <string name="amelia_speed_mobile">شبکهٔ محدود · %1$d مکان · حداکثر %2$d مگابایت به‌علاوهٔ ترافیک اضافی</string>
+    <string name="amelia_speed_total">%1$d مکان · حداکثر %2$d مگابایت به‌علاوهٔ ترافیک اضافی</string>
+    <string name="amelia_speed_resume">ادامه</string>
+    <string name="amelia_speed_retry">تکرار موارد ناموفق</string>
+    <string name="amelia_speed_top">برای ویدیو · به ترتیب سرعت دانلود</string>
+    <string name="amelia_speed_current">%1$s · فعلی</string>
+    <string name="amelia_speed_ping">پینگ %1$d میلی‌ثانیه</string>
+    <string name="amelia_speed_close">سرعت‌ها نزدیک‌اند. اختلاف ممکن است تصادفی باشد.</string>
+    <string name="amelia_speed_new">آزمایش جدید</string>
+    <string name="amelia_speed_solo">آزمایش جداگانه · %1$s مگابیت بر ثانیه</string>
+</resources>

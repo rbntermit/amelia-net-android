@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">اختبار الكل</string>
+    <string name="amelia_speed_start">بدء</string>
+    <string name="amelia_speed_progress">%1$d من %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">توقف · تم فحص %1$d من %2$d</string>
+    <string name="amelia_speed_done">اكتمل · تم فحص %1$d من %2$d</string>
+    <string name="amelia_speed_reserve">تليغرام فقط</string>
+    <string name="amelia_speed_skipped">تم التخطي</string>
+    <string name="amelia_speed_waiting">قيد الانتظار</string>
+    <string name="amelia_speed_missing">بلا نتيجة</string>
+    <string name="amelia_speed_offline">لا توجد شبكة. اتصل بالإنترنت لإجراء الاختبار.</string>
+    <string name="amelia_speed_changed">تغيرت الشبكة أو قائمة المواقع. لم تعد النتائج قابلة للمقارنة. ابدأ اختبارًا جديدًا.</string>
+    <string name="amelia_speed_success">الاختبارات الناجحة · %1$d</string>
+    <string name="amelia_speed_none">لم يعط أي موقع نتيجة.</string>
+    <string name="amelia_speed_winner">الأسرع</string>
+    <string name="amelia_speed_busy">أنه اختبار السرعة قبل بدء التشخيص.</string>
+    <string name="amelia_speed_stop">إيقاف</string>
+    <string name="amelia_speed_value">≈ %1$s م.بت/ث</string>
+    <string name="amelia_speed_measure">اختبار السرعة (10 م.ب)</string>
+    <string name="amelia_speed_testing">جارٍ القياس…</string>
+    <string name="amelia_speed_cancel">إلغاء</string>
+    <string name="amelia_speed_failed">تعذر قياس السرعة عبر هذا الموقع</string>
+    <string name="amelia_speed_quick">سريع · حتى %1$d م.ب لكل موقع</string>
+    <string name="amelia_speed_normal">عادي · حتى %1$d م.ب لكل موقع</string>
+    <string name="amelia_speed_preview">تقدير أولي</string>
+    <string name="amelia_speed_notice">يتم التنزيل عبر المواقع المحددة بالتتابع مع تخطي المواقع المخصصة لتليغرام فقط. لن يتغير اتصال VPN. قد تُحتسب بيانات الاختبار والبيانات الإضافية من الباقة والحصة.</string>
+    <string name="amelia_speed_clear">إلغاء التحديد</string>
+    <string name="amelia_speed_select_all">تحديد الكل</string>
+    <string name="amelia_speed_mobile">شبكة محدودة · %1$d موقع · حتى %2$d م.ب إضافة إلى البيانات الإضافية</string>
+    <string name="amelia_speed_total">%1$d موقع · حتى %2$d م.ب إضافة إلى البيانات الإضافية</string>
+    <string name="amelia_speed_resume">متابعة</string>
+    <string name="amelia_speed_retry">إعادة اختبار المواقع التي فشلت</string>
+    <string name="amelia_speed_top">للفيديو · حسب سرعة التنزيل</string>
+    <string name="amelia_speed_current">%1$s · الحالي</string>
+    <string name="amelia_speed_ping">زمن الاستجابة %1$d مللي ثانية</string>
+    <string name="amelia_speed_close">السرعات متقاربة. قد يكون الفرق عشوائيًا.</string>
+    <string name="amelia_speed_new">اختبار جديد</string>
+    <string name="amelia_speed_solo">اختبار منفرد · %1$s م.بت/ث</string>
+</resources>

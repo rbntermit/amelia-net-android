@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">Hamısını ölç</string>
+    <string name="amelia_speed_start">Başla</string>
+    <string name="amelia_speed_progress">%1$d / %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">Dayandırıldı · yoxlanılıb %1$d/%2$d</string>
+    <string name="amelia_speed_done">Bitdi · yoxlanılıb %1$d/%2$d</string>
+    <string name="amelia_speed_reserve">Yalnız Telegram</string>
+    <string name="amelia_speed_skipped">Ötürüldü</string>
+    <string name="amelia_speed_waiting">Növbədə</string>
+    <string name="amelia_speed_missing">Nəticə yoxdur</string>
+    <string name="amelia_speed_offline">Şəbəkə yoxdur. Yoxlamaq üçün internetə qoşulun.</string>
+    <string name="amelia_speed_changed">Şəbəkə və ya məkan siyahısı dəyişdi. Nəticələri artıq müqayisə etmək olmur. Yeni yoxlamaya başlayın.</string>
+    <string name="amelia_speed_success">Uğurlu ölçmələr · %1$d</string>
+    <string name="amelia_speed_none">Heç bir məkan üçün nəticə alınmadı.</string>
+    <string name="amelia_speed_winner">Ən sürətli</string>
+    <string name="amelia_speed_busy">Diaqnostikadan əvvəl sürət testini bitirin.</string>
+    <string name="amelia_speed_stop">Dayandır</string>
+    <string name="amelia_speed_value">≈ %1$s Mbit/s</string>
+    <string name="amelia_speed_measure">Sürəti ölç (10 MB)</string>
+    <string name="amelia_speed_testing">Ölçülür…</string>
+    <string name="amelia_speed_cancel">Ləğv et</string>
+    <string name="amelia_speed_failed">Bu məkanın sürətini ölçmək mümkün olmadı</string>
+    <string name="amelia_speed_quick">Sürətli · hər məkan üçün ən çox %1$d MB</string>
+    <string name="amelia_speed_normal">Adi · hər məkan üçün ən çox %1$d MB</string>
+    <string name="amelia_speed_preview">İlkin qiymətləndirmə</string>
+    <string name="amelia_speed_notice">Seçilmiş məkanlar növbə ilə yoxlanır. Yalnız Telegram üçün olanlar ötürülür. VPN dəyişmir. Test və əlavə trafik paketinizdən və kvotadan çıxa bilər.</string>
+    <string name="amelia_speed_clear">Seçimi sil</string>
+    <string name="amelia_speed_select_all">Hamısını seç</string>
+    <string name="amelia_speed_mobile">Limitli şəbəkə · %1$d məkan · ən çox %2$d MB və əlavə trafik</string>
+    <string name="amelia_speed_total">%1$d məkan · ən çox %2$d MB və əlavə trafik</string>
+    <string name="amelia_speed_resume">Davam et</string>
+    <string name="amelia_speed_retry">Alınmayanları təkrarla</string>
+    <string name="amelia_speed_top">Video üçün · endirmə sürətinə görə</string>
+    <string name="amelia_speed_current">%1$s · cari</string>
+    <string name="amelia_speed_ping">Pinq %1$d ms</string>
+    <string name="amelia_speed_close">Sürətlər yaxındır. Fərq təsadüfi ola bilər.</string>
+    <string name="amelia_speed_new">Yeni yoxlama</string>
+    <string name="amelia_speed_solo">Ayrıca ölçmə · %1$s Mbit/s</string>
+</resources>

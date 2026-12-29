@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">Test all speeds</string>
+    <string name="amelia_speed_start">Start</string>
+    <string name="amelia_speed_progress">%1$d of %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">Stopped · checked %1$d of %2$d</string>
+    <string name="amelia_speed_done">Done · checked %1$d of %2$d</string>
+    <string name="amelia_speed_reserve">Telegram only</string>
+    <string name="amelia_speed_skipped">Skipped</string>
+    <string name="amelia_speed_waiting">Queued</string>
+    <string name="amelia_speed_missing">No result</string>
+    <string name="amelia_speed_offline">Offline. Connect to the internet to test.</string>
+    <string name="amelia_speed_changed">The network or location list changed. Results are no longer comparable. Start a new test.</string>
+    <string name="amelia_speed_success">Successful tests · %1$d</string>
+    <string name="amelia_speed_none">No location returned a result.</string>
+    <string name="amelia_speed_winner">Fastest</string>
+    <string name="amelia_speed_busy">Finish the speed test before running diagnostics.</string>
+    <string name="amelia_speed_stop">Stop</string>
+    <string name="amelia_speed_value">≈ %1$s Mbps</string>
+    <string name="amelia_speed_measure">Test speed (10 MB)</string>
+    <string name="amelia_speed_testing">Measuring…</string>
+    <string name="amelia_speed_cancel">Cancel</string>
+    <string name="amelia_speed_failed">Could not measure the speed through this location</string>
+    <string name="amelia_speed_quick">Quick · up to %1$d MB per location</string>
+    <string name="amelia_speed_normal">Normal · up to %1$d MB per location</string>
+    <string name="amelia_speed_preview">Preliminary estimate</string>
+    <string name="amelia_speed_notice">Downloads run one at a time through the selected locations. Telegram-only locations are skipped. The VPN stays as it is. Test data and overhead may count toward your plan and quota.</string>
+    <string name="amelia_speed_clear">Clear selection</string>
+    <string name="amelia_speed_select_all">Select all</string>
+    <string name="amelia_speed_mobile">Metered network · Locations · %1$d · up to %2$d MB plus overhead</string>
+    <string name="amelia_speed_total">Locations · %1$d · up to %2$d MB plus overhead</string>
+    <string name="amelia_speed_resume">Continue</string>
+    <string name="amelia_speed_retry">Retry failed</string>
+    <string name="amelia_speed_top">For video · by download speed</string>
+    <string name="amelia_speed_current">%1$s · current</string>
+    <string name="amelia_speed_ping">Ping %1$d ms</string>
+    <string name="amelia_speed_close">The speeds are close. The difference may be random.</string>
+    <string name="amelia_speed_new">New test</string>
+    <string name="amelia_speed_solo">Single test · %1$s Mbps</string>
+</resources>

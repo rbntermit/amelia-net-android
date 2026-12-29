@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="amelia_speed_all">Đo tất cả</string>
+    <string name="amelia_speed_start">Bắt đầu</string>
+    <string name="amelia_speed_progress">%1$d / %2$d · %3$s</string>
+    <string name="amelia_speed_stopped">Đã dừng · đã kiểm tra %1$d/%2$d</string>
+    <string name="amelia_speed_done">Hoàn tất · đã kiểm tra %1$d/%2$d</string>
+    <string name="amelia_speed_reserve">Chỉ Telegram</string>
+    <string name="amelia_speed_skipped">Đã bỏ qua</string>
+    <string name="amelia_speed_waiting">Đang chờ</string>
+    <string name="amelia_speed_missing">Không có kết quả</string>
+    <string name="amelia_speed_offline">Mất mạng. Hãy kết nối internet để kiểm tra.</string>
+    <string name="amelia_speed_changed">Mạng hoặc danh sách vị trí đã thay đổi. Kết quả không còn so sánh được. Hãy kiểm tra lại.</string>
+    <string name="amelia_speed_success">Số lần đo thành công · %1$d</string>
+    <string name="amelia_speed_none">Không có vị trí nào cho kết quả.</string>
+    <string name="amelia_speed_winner">Nhanh nhất</string>
+    <string name="amelia_speed_busy">Hãy kết thúc đo tốc độ trước khi chẩn đoán.</string>
+    <string name="amelia_speed_stop">Dừng</string>
+    <string name="amelia_speed_value">≈ %1$s Mbps</string>
+    <string name="amelia_speed_measure">Đo tốc độ (10 MB)</string>
+    <string name="amelia_speed_testing">Đang đo…</string>
+    <string name="amelia_speed_cancel">Hủy</string>
+    <string name="amelia_speed_failed">Không thể đo tốc độ qua vị trí này</string>
+    <string name="amelia_speed_quick">Nhanh · tối đa %1$d MB mỗi vị trí</string>
+    <string name="amelia_speed_normal">Thông thường · tối đa %1$d MB mỗi vị trí</string>
+    <string name="amelia_speed_preview">Ước tính sơ bộ</string>
+    <string name="amelia_speed_notice">Tải lần lượt qua từng vị trí đã chọn và bỏ qua vị trí chỉ dành cho Telegram. VPN giữ nguyên. Dữ liệu thử và lưu lượng phụ có thể tính vào gói cước và hạn mức.</string>
+    <string name="amelia_speed_clear">Bỏ chọn tất cả</string>
+    <string name="amelia_speed_select_all">Chọn tất cả</string>
+    <string name="amelia_speed_mobile">Mạng tính theo lưu lượng · %1$d vị trí · tối đa %2$d MB cộng lưu lượng phụ</string>
+    <string name="amelia_speed_total">%1$d vị trí · tối đa %2$d MB cộng lưu lượng phụ</string>
+    <string name="amelia_speed_resume">Tiếp tục</string>
+    <string name="amelia_speed_retry">Thử lại các vị trí lỗi</string>
+    <string name="amelia_speed_top">Xem video · theo tốc độ tải xuống</string>
+    <string name="amelia_speed_current">%1$s · hiện tại</string>
+    <string name="amelia_speed_ping">Ping %1$d ms</string>
+    <string name="amelia_speed_close">Tốc độ gần bằng nhau. Chênh lệch có thể là ngẫu nhiên.</string>
+    <string name="amelia_speed_new">Kiểm tra mới</string>
+    <string name="amelia_speed_solo">Đo riêng · %1$s Mbps</string>
+</resources>
