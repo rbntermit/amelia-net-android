@@ -21,7 +21,7 @@ import java.net.ServerSocket
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import libv2ray.Libv2ray
+import libv2ray.CoreCallbackHandler
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -60,7 +60,10 @@ class XrayOutboundDeviceTest {
         CoreNativeManager.initCoreEnv(InstrumentationRegistry.getInstrumentation().targetContext)
         val version = CoreNativeManager.getLibVersion()
         assertTrue(version, version.contains("Xray-core v"))
-        if (BuildConfig.XRAY_TAG == "v26.12.22") assertTrue(version, version.contains("Xray-core v26.12.22"))
+        // A library-only release can have a different tag from its bundled Xray.
+        if (BuildConfig.XRAY_TAG in setOf("v26.12.22", "v26.12.31")) {
+            assertEquals(version, BuildConfig.XRAY_TAG.removePrefix("v"), AmeliaVersions.parseXray(version))
+        }
         val id = "3931fbf9-da57-428e-aff4-86a73c683a63"
         val profiles = listOf(
             requireNotNull(VlessFmt.parse("vless://$id@127.0.0.1:443?type=xhttp&path=%2Fold&mode=auto&encryption=none")),
@@ -127,8 +130,22 @@ class XrayOutboundDeviceTest {
                 val socks = requireNotNull(SocksFmt.parse("socks://127.0.0.1:${listener.localPort}"))
                 val first = requireNotNull(CoreOutboundBuilder.convert(socks))
                 val config = JsonUtil.toJson(mapOf("outbounds" to listOf(first) + nodes.dropLast(1)))
-                val delay = Libv2ray.measureOutboundDelay(config, "http://127.0.0.1:80/probe")
-                assertTrue(delay >= 0 && count.get() > 0)
+                val url = "http://127.0.0.1:80/probe"
+                val (delay, error) = CoreNativeManager.measureOutboundDelayDetailed(config, url)
+                assertTrue(error, delay >= 0 && count.get() > 0)
+                val before = count.get()
+                val controller = CoreNativeManager.newCoreController(object : CoreCallbackHandler {
+                    override fun startup() = 0L
+                    override fun shutdown() = 0L
+                    override fun onEmitStatus(l: Long, s: String?) = 0L
+                })
+                try {
+                    controller.startLoop(JsonUtil.toJson(mapOf("outbounds" to listOf(first))), 0)
+                    assertTrue(controller.measureDelay(url, CoreNativeManager.DELAY_TIMEOUT_SECONDS) >= 0)
+                    assertTrue(count.get() > before)
+                } finally {
+                    controller.stopLoop()
+                }
                 listener.close()
                 responder.get(5, TimeUnit.SECONDS)
             }

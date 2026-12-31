@@ -67,6 +67,7 @@ class AmeliaExpiryAnnounceTest {
     @Test
     fun xrayVersionFromTheCoreAndAddressLabels() {
         assertEquals("26.10.10", AmeliaVersions.parseXray("Lib v39, Xray-core v26.10.10 (Xray, Penetrates Everything.)"))
+        assertEquals("26.12.31", AmeliaVersions.parseXray("Lib v41, Xray-core v26.12.31"))
         assertEquals("26.10.10", AmeliaVersions.parseXray("Xray-core 26.10.10"))
         assertNull(AmeliaVersions.parseXray("Unknown"))
         assertEquals("msk1", AmeliaAbout.baseLabel("https://msk1.ameliajustamelia.com:9443", "запасной"))

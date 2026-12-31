@@ -17,6 +17,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * Provides initialization protection and unified API for V2Ray core operations.
  */
 object CoreNativeManager {
+    // AndroidLibXrayLite v26.12.31 takes seconds for both probe APIs. Keep the former native timeout.
+    internal const val DELAY_TIMEOUT_SECONDS = 12L
+
     private val initialized = AtomicBoolean(false)
 
     /**
@@ -68,7 +71,7 @@ object CoreNativeManager {
      */
     fun measureOutboundDelay(config: String, testUrl: String): Long {
         return try {
-            Libv2ray.measureOutboundDelay(config, testUrl)
+            Libv2ray.measureOutboundDelay(config, testUrl, DELAY_TIMEOUT_SECONDS)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to measure outbound delay", e)
             -1L
@@ -83,7 +86,7 @@ object CoreNativeManager {
      */
     fun measureOutboundDelayDetailed(config: String, testUrl: String): Pair<Long, String?> {
         return try {
-            Libv2ray.measureOutboundDelay(config, testUrl) to null
+            Libv2ray.measureOutboundDelay(config, testUrl, DELAY_TIMEOUT_SECONDS) to null
         } catch (e: Exception) {
             LogUtil.w(AppConfig.TAG, "Failed to measure outbound delay: ${e.message}")
             -1L to (e.message ?: e.javaClass.simpleName)

@@ -39,9 +39,8 @@ import java.util.concurrent.TimeoutException
  * request at most [REQUEST_TIMEOUT_MS] (hysteria2: the same). Reserve locations ("только
  * Telegram") are asked for api.telegram.org, see AmeliaReserve.
  *
- * libv2ray's measureOutboundDelay has a fixed 12 s timeout and two attempts and cannot be
- * cancelled, so it runs on [nativePool] and is simply not waited for after the timeout; the
- * abandoned call ends on its own within ~25 s.
+ * libv2ray shares one native timeout across its attempts. The blocking call runs on
+ * [nativePool] and may finish after the shorter deadline used by the location list.
  */
 object AmeliaCheck {
 

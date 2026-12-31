@@ -422,7 +422,7 @@ object CoreServiceManager {
         if (!isRunning() || isReloading) return null
         val started = System.nanoTime()
         return try {
-            coreController.measureDelay(url)
+            coreController.measureDelay(url, CoreNativeManager.DELAY_TIMEOUT_SECONDS)
         } catch (e: Exception) {
             if (!isRunning() || isReloading) return null
             val (delay, _) = AmeliaReserve.interpret(reserve, -1L, e.message, (System.nanoTime() - started) / 1_000_000)
@@ -450,7 +450,7 @@ object CoreServiceManager {
             var errorStr = ""
 
             try {
-                time = coreController.measureDelay(SettingsManager.getDelayTestUrl())
+                time = coreController.measureDelay(SettingsManager.getDelayTestUrl(), CoreNativeManager.DELAY_TIMEOUT_SECONDS)
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                 errorStr = e.message?.substringAfter("\":").orEmpty()
@@ -458,7 +458,7 @@ object CoreServiceManager {
             if (time == -1L) {
                 ensureActive()
                 try {
-                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true))
+                    time = coreController.measureDelay(SettingsManager.getDelayTestUrl(true), CoreNativeManager.DELAY_TIMEOUT_SECONDS)
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "StartCore-Manager: Failed to measure delay", e)
                     errorStr = e.message?.substringAfter("\":").orEmpty()
